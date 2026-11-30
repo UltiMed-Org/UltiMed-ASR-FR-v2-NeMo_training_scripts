@@ -102,17 +102,20 @@ branch tip is a working tree. Each commit message explains the why at length.
 
 ```bash
 git clone https://github.com/UltiMed-Org/UltiMed-ASR-FR-v2-NeMo_training_scripts
-uv venv --python=3.10.12
-uv pip install nemo_toolkit[asr] onnx==1.18.0 numba-cuda==0.15.1 cuda-core cuda-bindings \
-  cuda-pathfinder cuda-python==13.1.1 tensorboard>=2.19.0 setuptools==81.0.0 \
-  --force-reinstall loguru deepspeed
+cd UltiMed-ASR-FR-v2-NeMo_training_scripts
+uv venv --python=3.10.12 .venv
+# exact versions of the venv that trained the models, minus nemo-toolkit itself
+tail -n +3 perso/working_pip_list_2026-11-30 | awk '$1!="nemo-toolkit"{print $1"=="$2}' > /tmp/pins.txt
+uv pip install --python .venv/bin/python -r /tmp/pins.txt
+# this fork, editable: the training script imports modules that only exist here
+# (asr_batching, data_leak_check, ...), so the PyPI nemo_toolkit does not work
+uv pip install --python .venv/bin/python -e ".[asr]" -c /tmp/pins.txt
 
 cp .env.example .env      # set NEMO_EXP_DIR to a path on a drive with ~22 GB free per run
 ./training_start.sh
 ```
 
-`uv.lock` pins the exact resolved environment, and `perso/obsolete/working_pip_list` is the
-`uv pip list` of the venv that actually produced the released model. Keep the `onnx<1.19` cap if
+`perso/working_pip_list_2026-11-30` is the `uv pip list` of the venv rebuilt that way on 2026-11-30 (with Claude Code) after the original one was lost; it trained the v2.1 attribution run. `perso/obsolete/working_pip_list` is the list of the venv that produced the v1 release (same pins, NeMo 2.5.3 before the fork moved to 2.7.0rc0). Keep the `onnx<1.19` cap if
 you re-lock: 1.19 hard-imports `ml_dtypes.float4_e2m1fn`, which the `numpy<2` pin makes
 unsatisfiable, and NeMo then fails to import at all.
 
