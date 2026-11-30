@@ -269,6 +269,26 @@ def build_manifest(cv_root: Path, lang: str, selected, flac_dir: Path,
     return rows, hours
 
 
+def restore_audio(cv_root: Path, langs, jobs: int):
+    """Extract and convert exactly the clips the existing manifests reference."""
+    for lang in langs:
+        wanted = set()
+        for manifest in sorted(cv_root.glob(f"cv_{lang}_train*.jsonl")):
+            with open(manifest, encoding="utf-8") as f:
+                wanted.update(Path(json.loads(line)["audio_filepath"]).stem + ".mp3" for line in f if line.strip())
+        mp3_dir = cv_root / "extracted_mp3" / lang
+        flac_dir = cv_root / "clips_16k" / lang
+        mp3_dir.mkdir(parents=True, exist_ok=True)
+        flac_dir.mkdir(parents=True, exist_ok=True)
+        log(f"[{lang}] restoring {len(wanted)} clips named by the manifests")
+        seen, extracted = extract_selected(cv_root, lang, wanted, mp3_dir, flac_dir)
+        log(f"[{lang}] extracted {extracted} new mp3s, {len(wanted - seen)} not found in the tars")
+        failed = convert_all(mp3_dir, flac_dir, lang, jobs)
+        if not failed:
+            for p in mp3_dir.glob("*"):
+                p.unlink()
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--cv-root", default="./perso/downloaded_datasets_ignore-backups/commonvoice")
@@ -293,6 +313,10 @@ def main():
     ap.add_argument("--manifest-only", action="store_true",
                     help="skip tar extraction and ffmpeg (FLACs already built): only rewrite the manifest; "
                          "a selected clip without its FLAC is dropped as usual")
+    ap.add_argument("--restore-audio", action="store_true",
+                    help="rebuild the FLACs every existing cv_<lang>_train*.jsonl manifest names (after the "
+                         "audio was deleted and the tars re-downloaded), leaving the manifests untouched; "
+                         "the hour targets in --langs are ignored")
     args = ap.parse_args()
 
     cv_root = Path(args.cv_root).resolve()
@@ -307,6 +331,9 @@ def main():
                 if line.strip():
                     row = json.loads(line)
                     known_durations[row["audio_filepath"]] = row["duration"]
+    if args.restore_audio:
+        restore_audio(cv_root, list(targets), args.jobs)
+        return
     summary = {}
     for lang, hours_target in targets.items():
         members = scan_members(cv_root, lang)
