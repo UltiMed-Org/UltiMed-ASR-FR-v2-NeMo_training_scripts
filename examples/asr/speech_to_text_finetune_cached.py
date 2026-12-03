@@ -563,6 +563,25 @@ def setup_dataloaders(asr_model, cfg):
     return asr_model
 
 
+def apply_spec_augment(asr_model, cfg):
+    """Replace the pretrained model's SpecAugment with ``cfg.model.spec_augment``.
+
+    NeMo's forward reads ``asr_model.spec_augmentation``. Until 2026-12-03 this script
+    assigned ``asr_model.spec_augment`` (as upstream's speech_to_text_finetune.py does),
+    an attribute nothing reads, so every run trained with the pretrained model's own
+    SpecAugment (2 x 27 freq + 10 x 0.05 time masks) whatever the config said. The model
+    config is updated too, so the saved .nemo records the masks actually used.
+    Written by Claude Code.
+    """
+    sa_cfg = cfg.model.get("spec_augment")
+    if sa_cfg is None:
+        return
+    asr_model.spec_augmentation = ASRModel.from_config_dict(sa_cfg)
+    with open_dict(asr_model.cfg):
+        asr_model.cfg.spec_augment = sa_cfg
+    logging.info(f"SpecAugment from the training config: {OmegaConf.to_container(sa_cfg)}")
+
+
 # ======================================================================
 # Cached-encoder training support
 # ======================================================================
@@ -1486,9 +1505,7 @@ def _build(cfg):
         # Setup Data (audio-based)
         asr_model = setup_dataloaders(asr_model, cfg)
 
-        # Setup SpecAug
-        if hasattr(cfg.model, 'spec_augment') and cfg.model.spec_augment is not None:
-            asr_model.spec_augment = ASRModel.from_config_dict(cfg.model.spec_augment)
+        apply_spec_augment(asr_model, cfg)
 
     # After the dataloaders: `auto` and the normalizer are both read off the
     # final train sampler. Loss weighting goes before L2-SP, so its penalty is

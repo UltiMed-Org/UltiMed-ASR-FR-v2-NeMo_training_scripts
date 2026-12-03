@@ -1300,9 +1300,16 @@ model:
   spec_augment:
     _target_: nemo.collections.asr.modules.SpectrogramAugmentation
 
+    # Until 2026-12-03 this block was never applied: the training script assigned
+    # asr_model.spec_augment, but NeMo's forward reads asr_model.spec_augmentation,
+    # so every run (v1, v2, 3.4.0, 3.5.0) trained with the pretrained model's own
+    # SpecAugment: 2 x 27 freq masks + 10 x 0.05 time masks, no rectangles. The
+    # values below are set to exactly that, so the fixed wiring keeps the recipe
+    # that produced the shipped models. The comments under "Time masking" record
+    # the intended v1 (5) and v2 (3) doses, which never took effect.
     # Frequency masking - masks out frequency bands
     freq_masks: 2  # Number of frequency bands to mask
-    freq_width: 25  # Maximum width of each mask
+    freq_width: 27  # Maximum width of each mask
 
     # Time masking. v1 used 5 because the corpus was ONE TTS voice with very
     # regular pacing, so time-structure overfitting was the main risk and heavy
@@ -1316,7 +1323,8 @@ model:
     # encoder and the synthetic acoustics it is being fed.
     # (FastConformer recipes use 10 x 0.05; 3 is a gentle fine-tune dose.)
     # Float time_width = adaptive, each mask up to 5% of the utterance.
-    time_masks: 3
+    # Effective value of every run so far (see above); 3 was the intent for v2.
+    time_masks: 10
     time_width: 0.05
 
     # Cutout rectangles - random rectangular masks

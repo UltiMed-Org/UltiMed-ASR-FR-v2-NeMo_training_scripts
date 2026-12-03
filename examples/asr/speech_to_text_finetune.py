@@ -247,7 +247,8 @@ def main(cfg):
 
     # Setup SpecAug
     if hasattr(cfg.model, 'spec_augment') and cfg.model.spec_augment is not None:
-        asr_model.spec_augment = ASRModel.from_config_dict(cfg.model.spec_augment)
+        # The model's forward reads spec_augmentation; spec_augment was a dead attribute.
+        asr_model.spec_augmentation = ASRModel.from_config_dict(cfg.model.spec_augment)
 
     trainer.fit(asr_model)
 
