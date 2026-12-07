@@ -1,0 +1,10 @@
+exp_manager.version=v2.1-repro
+model.train_ds.max_duration=38.0
+model.train_ds.manifest_filepath=[./perso/ultimed_data_ignore-backups/v2/NeMO_files/train.jsonl,./perso/ultimed_data_ignore-backups/v2/NeMO_files/train.drugs.jsonl,./perso/ultimed_data_ignore-backups/v2/NeMO_files/train.drugs.jsonl,./perso/ultimed_data_ignore-backups/v2/NeMO_files/train.drugs.jsonl,./perso/drug_sentence_dataset/train.json,./perso/nemo_dataset/train.json,./perso/downloaded_datasets_ignore-backups/commonvoice/cv_fr_train.converted.jsonl,./perso/downloaded_datasets_ignore-backups/commonvoice/cv_en_train.jsonl,./perso/downloaded_datasets_ignore-backups/commonvoice/cv_de_train.jsonl,./perso/downloaded_datasets_ignore-backups/commonvoice/cv_it_train.jsonl,./perso/downloaded_datasets_ignore-backups/commonvoice/cv_sv-SE_train.jsonl,./perso/downloaded_datasets_ignore-backups/commonvoice/cv_fi_train.jsonl]
+model.train_ds.cost_batching.budget=14000
++model.train_ds.augmentor.speed.prob=0.5
++model.train_ds.augmentor.speed.sr=16000
++model.train_ds.augmentor.speed.resample_type=scipy
++model.train_ds.augmentor.speed.min_speed_rate=0.95
++model.train_ds.augmentor.speed.max_speed_rate=1.2
++model.train_ds.augmentor.speed.num_rates=6
