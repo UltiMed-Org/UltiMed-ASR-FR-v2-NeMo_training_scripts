@@ -71,6 +71,8 @@ def parse_args():
                    help="audio seconds per batch (after the tempo change)")
     p.add_argument("--workers", default=10, type=int, help="audio decoding processes")
     p.add_argument("--limit", default=0, type=int, help="only the first N clips to do (benchmarks)")
+    p.add_argument("--no-cuda-graphs", action="store_true",
+                   help="beam search without CUDA graphs (slower; the slow pass once hit a CUDA illegal memory access with them)")
     return p.parse_args()
 
 
@@ -203,7 +205,7 @@ def collate(batch):
     return sig, lens, [i for _, i in batch]
 
 
-def load_model(nemo, beam):
+def load_model(nemo, beam, cuda_graphs=True):
     from evaluate_checkpoint import load_model as load_ckpt  # also applies the torch.load shim
     model, _ = load_ckpt(OmegaConf.create({}), nemo)
     dec = OmegaConf.create(OmegaConf.to_container(model.cfg.decoding, resolve=True))
@@ -212,7 +214,7 @@ def load_model(nemo, beam):
             dec.strategy = "malsd_batch"
             dec.beam.beam_size = beam
             dec.beam.return_best_hypothesis = False
-            dec.beam.allow_cuda_graphs = True
+            dec.beam.allow_cuda_graphs = cuda_graphs
         else:
             dec.strategy = "greedy_batch"
     model.change_decoding_strategy(dec, verbose=False)
@@ -227,7 +229,7 @@ def main():
     print(f"{len(items)} clips, {total_sec / 3600:.1f} h to transcribe (aug={a.aug}, beam={a.beam})", flush=True)
     if not items:
         return
-    model = load_model(a.nemo, a.beam)
+    model = load_model(a.nemo, a.beam, cuda_graphs=not a.no_cuda_graphs)
     loader = torch.utils.data.DataLoader(
         AugDataset(items, a.aug), batch_sampler=batches(items, a.aug, a.batch_sec),
         num_workers=a.workers, collate_fn=collate, prefetch_factor=4, persistent_workers=False)
